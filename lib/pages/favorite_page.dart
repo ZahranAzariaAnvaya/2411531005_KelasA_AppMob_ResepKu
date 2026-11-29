@@ -6,57 +6,12 @@ import 'package:resepku/widgets/recipe_image.dart';
 class FavoritePage extends StatelessWidget {
   const FavoritePage({super.key});
 
-  Future<void> _confirmClear(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Hapus Semua Favorit?'),
-          content: const Text(
-            'Apakah Anda yakin ingin menghapus '
-            'semua resep dari daftar favorit?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!context.mounted) return;
-
-    if (confirmed == true) {
-      context.read<FavoriteProvider>().clear();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<FavoriteProvider>(
       builder: (context, favorite, child) {
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Favorit Saya'),
-            actions: [
-              TextButton(
-                onPressed: favorite.count > 0
-                    ? () => _confirmClear(context)
-                    : null,
-                child: const Text('Hapus semua'),
-              ),
-            ],
-          ),
+          appBar: AppBar(title: const Text('Favorit Saya')),
           body: favorite.count == 0
               ? const Center(
                   child: Text(
@@ -70,12 +25,14 @@ class FavoritePage extends StatelessWidget {
                   separatorBuilder: (context, index) =>
                       const Divider(height: 1),
                   itemBuilder: (context, index) {
-                    final recipe = favorite.items[index];
+                    // Perubahan Modul 9: items kini berisi Favorite
+                    final item = favorite.items[index];
+                    final recipe = item.recipe;
 
                     return Dismissible(
                       // key unik dan stabil: id resep, bukan index
                       key: ValueKey(recipe.id),
-                      direction: DismissDirection.endToStart, // geser ke kiri
+                      direction: DismissDirection.endToStart,
                       background: Container(
                         color: Colors.red,
                         alignment: Alignment.centerRight,
