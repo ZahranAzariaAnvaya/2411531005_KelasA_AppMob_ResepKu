@@ -54,13 +54,40 @@ class FavoriteProvider extends ChangeNotifier {
     try {
       await _store.updateNote(id, note);
     } catch (_) {
-      final updatedIndex = _items.indexOf(updated);
+      final updatedIndex = _items.indexWhere(
+        (item) =>
+            item.recipe.id == id &&
+            item.savedAt == previous.savedAt &&
+            item.note == note,
+      );
       if (updatedIndex >= 0) {
-        _items[updatedIndex] = previous;
+        _items[updatedIndex] = _items[updatedIndex].copyWith(
+          note: previous.note,
+        );
         notifyListeners();
       }
       rethrow;
     }
+  }
+
+  Future<void> incrementCooked(int id) async {
+    final index = _items.indexWhere((item) => item.recipe.id == id);
+    if (index < 0) return;
+
+    final savedAt = _items[index].savedAt;
+    if (await _store.incrementCooked(id) == 0) return;
+
+    // Perbarui favorit yang sama jika masih ada setelah penulisan.
+    final currentIndex = _items.indexWhere(
+      (item) => item.recipe.id == id && item.savedAt == savedAt,
+    );
+    if (currentIndex < 0) return;
+
+    final current = _items[currentIndex];
+    _items[currentIndex] = current.copyWith(
+      cookedCount: current.cookedCount + 1,
+    );
+    notifyListeners();
   }
 
   Future<void> clear() async {

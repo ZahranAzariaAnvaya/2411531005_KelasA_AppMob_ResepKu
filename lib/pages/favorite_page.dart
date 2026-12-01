@@ -29,6 +29,17 @@ class FavoritePage extends StatelessWidget {
     }
   }
 
+  Future<void> _markCooked(BuildContext context, int id) async {
+    try {
+      await context.read<FavoriteProvider>().incrementCooked(id);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jumlah dimasak gagal disimpan.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
@@ -118,10 +129,22 @@ class FavoritePage extends StatelessWidget {
               ),
             ),
             title: Text(recipe.name),
-            subtitle: Text(
-              item.note.isEmpty ? 'Belum ada catatan' : item.note,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.note.isEmpty ? 'Belum ada catatan' : item.note,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text('Dimasak ${item.cookedCount} kali'),
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => _markCooked(context, recipe.id),
+                  child: const Text('Sudah dimasak'),
+                ),
+              ],
             ),
             onTap: () => Navigator.push(
               context,

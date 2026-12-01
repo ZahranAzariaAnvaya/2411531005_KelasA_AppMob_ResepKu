@@ -30,6 +30,16 @@ class MemoryFavoriteStore implements FavoriteStore {
   }
 
   @override
+  Future<int> incrementCooked(int id) async {
+    final index = _rows.indexWhere((item) => item.recipe.id == id);
+    if (index < 0) return 0;
+
+    final item = _rows[index];
+    _rows[index] = item.copyWith(cookedCount: item.cookedCount + 1);
+    return 1;
+  }
+
+  @override
   Future<void> delete(int id) async {
     _rows.removeWhere((item) => item.recipe.id == id);
   }

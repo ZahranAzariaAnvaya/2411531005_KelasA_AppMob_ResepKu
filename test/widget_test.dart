@@ -113,4 +113,23 @@ void main() {
     expect(await store.getAll(), isEmpty);
     expect(find.text('Semua favorit dihapus.'), findsOneWidget);
   });
+
+  testWidgets('Sudah dimasak menaikkan penghitung dan menjaga catatan', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final store = MemoryFavoriteStore([sampleFavorite(note: 'Kurangi garam')]);
+    await tester.pumpWidget(buildApp(okClient(), store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favorit saya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dimasak 0 kali'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Sudah dimasak'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dimasak 1 kali'), findsOneWidget);
+    expect(find.text('Kurangi garam'), findsOneWidget);
+    expect((await store.getAll()).single.cookedCount, 1);
+  });
 }

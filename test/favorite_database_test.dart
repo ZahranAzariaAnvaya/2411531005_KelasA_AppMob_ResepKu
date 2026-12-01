@@ -75,7 +75,25 @@ void main() {
     expect(await db.getAll(), isEmpty);
   });
 
-  test('migrasi versi 1 ke 2 tidak menghapus data', () async {
+  test(
+    'incrementCooked menambah hanya penghitung resep yang dipilih',
+    () async {
+      await db.insert(favRendang.copyWith(note: 'Kurangi garam'));
+      await db.insert(favSoto);
+
+      expect(
+        await Future.wait([db.incrementCooked(1), db.incrementCooked(1)]),
+        [1, 1],
+      );
+      expect(await db.incrementCooked(999), 0);
+
+      final all = await db.getAll();
+      expect(all.map((item) => item.cookedCount), [0, 2]);
+      expect(all.last.note, 'Kurangi garam');
+    },
+  );
+
+  test('migrasi langsung dari versi 1 ke 3 menjaga favorit lama', () async {
     final dir = await Directory.systemTemp.createTemp('resepku_test');
     addTearDown(() => dir.delete(recursive: true));
     final path = p.join(dir.path, 'lama.db');
@@ -106,7 +124,46 @@ void main() {
     expect(saved.recipe.name, 'Rendang');
     expect(saved.savedAt, favRendang.savedAt);
     expect(saved.note, '');
+    expect(saved.cookedCount, 0);
     await upgraded.updateNote(1, 'Pedas');
     expect((await upgraded.getAll()).single.note, 'Pedas');
+  });
+
+  test('migrasi versi 2 ke 3 menjaga catatan dan menyimpan jumlah dimasak', () async {
+    final dir = await Directory.systemTemp.createTemp('resepku_test');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = p.join(dir.path, 'versi_2.db');
+    final old = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, version) => db.execute(
+          'CREATE TABLE favorites (id INTEGER PRIMARY KEY, name TEXT NOT NULL, '
+          "data TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', "
+          'saved_at INTEGER NOT NULL)',
+        ),
+      ),
+    );
+    try {
+      final row = favRendang.copyWith(note: 'Kurangi garam').toMap()
+        ..remove('cooked_count');
+      await old.insert('favorites', row);
+    } finally {
+      await old.close();
+    }
+
+    final upgraded = FavoriteDatabase(factory: databaseFactoryFfi, path: path);
+    addTearDown(upgraded.close);
+    final saved = (await upgraded.getAll()).single;
+    expect(saved.recipe.name, 'Rendang');
+    expect(saved.savedAt, favRendang.savedAt);
+    expect(saved.note, 'Kurangi garam');
+    expect(saved.cookedCount, 0);
+
+    await upgraded.incrementCooked(saved.recipe.id);
+    await upgraded.close();
+    final reopened = (await upgraded.getAll()).single;
+    expect(reopened.cookedCount, 1);
+    expect(reopened.note, 'Kurangi garam');
   });
 }
