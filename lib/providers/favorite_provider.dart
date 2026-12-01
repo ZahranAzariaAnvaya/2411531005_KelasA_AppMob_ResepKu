@@ -41,4 +41,41 @@ class FavoriteProvider extends ChangeNotifier {
       await _store.insert(favorite);
     }
   }
+
+  Future<void> updateNote(int id, String note) async {
+    final index = _items.indexWhere((item) => item.recipe.id == id);
+    if (index < 0) return;
+
+    final previous = _items[index];
+    final updated = previous.copyWith(note: note);
+    _items[index] = updated;
+    notifyListeners();
+
+    try {
+      await _store.updateNote(id, note);
+    } catch (_) {
+      final updatedIndex = _items.indexOf(updated);
+      if (updatedIndex >= 0) {
+        _items[updatedIndex] = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> clear() async {
+    final clearedItems = _items;
+    _items = [];
+    notifyListeners();
+    try {
+      await _store.deleteAll();
+    } catch (_) {
+      final currentIds = _items.map((item) => item.recipe.id).toSet();
+      _items.addAll(
+        clearedItems.where((item) => !currentIds.contains(item.recipe.id)),
+      );
+      notifyListeners();
+      rethrow;
+    }
+  }
 }

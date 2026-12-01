@@ -2,12 +2,14 @@ import 'package:path/path.dart' as p;
 import 'package:resepku/models/favorite.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Kontrak penyimpanan favorit (Create, Read, Delete; Update menyusul di Bagian C).
+/// Kontrak penyimpanan favorit (Create, Read, Update, Delete).
 /// FavoriteProvider hanya mengenal kontrak ini, bukan SQLite secara langsung.
 abstract interface class FavoriteStore {
   Future<List<Favorite>> getAll();
   Future<void> insert(Favorite favorite);
+  Future<void> updateNote(int id, String note);
   Future<void> delete(int id);
+  Future<void> deleteAll();
 }
 
 /// Implementasi FavoriteStore dengan SQLite (package sqflite).
@@ -19,7 +21,8 @@ class FavoriteDatabase implements FavoriteStore {
   static const _table = 'favorites';
 
   /// Naikkan angka ini setiap kali struktur tabel berubah.
-  static const _version = 1;
+  /// Versi 1: id, name, data, saved_at. Versi 2: tambah kolom note.
+  static const _version = 2;
 
   final DatabaseFactory _factory;
   final String? path; // null = file resepku.db di folder database aplikasi
@@ -33,20 +36,34 @@ class FavoriteDatabase implements FavoriteStore {
         path ?? p.join(await _factory.getDatabasesPath(), 'resepku.db');
     return _factory.openDatabase(
       dbPath,
-      options: OpenDatabaseOptions(version: _version, onCreate: _onCreate),
+      options: OpenDatabaseOptions(
+        version: _version,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      ),
     );
   }
 
   // Dipanggil sekali ketika file database belum ada (instalasi baru)
   Future<void> _onCreate(Database db, int version) async {
-    await db.execute(''' 
-      CREATE TABLE $_table ( 
-        id INTEGER PRIMARY KEY, 
-        name TEXT NOT NULL, 
-        data TEXT NOT NULL, 
-        saved_at INTEGER NOT NULL 
-      ) 
+    await db.execute('''
+      CREATE TABLE $_table (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        data TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        saved_at INTEGER NOT NULL
+      )
     ''');
+  }
+
+  // Menambahkan kolom pada database yang sudah ada.
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        "ALTER TABLE $_table ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+      );
+    }
   }
 
   // READ: semua favorit, yang terbaru disimpan di atas
@@ -68,11 +85,24 @@ class FavoriteDatabase implements FavoriteStore {
     );
   }
 
+  // UPDATE: hanya kolom note pada baris dengan id tertentu
+  @override
+  Future<void> updateNote(int id, String note) async {
+    final db = await _database;
+    await db.update(_table, {'note': note}, where: 'id = ?', whereArgs: [id]);
+  }
+
   // DELETE: satu baris berdasarkan id
   @override
   Future<void> delete(int id) async {
     final db = await _database;
     await db.delete(_table, where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    final db = await _database;
+    await db.delete(_table);
   }
 
   Future<void> close() async {
